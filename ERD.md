@@ -11,7 +11,7 @@ erDiagram
         varchar nama
         varchar email UK
         varchar peran "patient | admin"
-        varchar status "pending | active | referred | inactive"
+        varchar status " active | inactive"
         varchar kata_sandi
         timestamptz dibuat_pada
         timestamptz diperbarui_pada
@@ -25,16 +25,10 @@ erDiagram
         date tanggal_lahir
         varchar nomor_rm UK
         varchar nik "opsional"
-        varchar kode_pembeda_opsional "opsional"
         varchar kontak
-        varchar jenis_kepesertaan "BPJS | Non-BPJS"
-        varchar keputusan_dokter "kontrol | rujuk | selesai"
-        varchar status_akun "pending | active | referred | inactive"
+        varchar status_akun "active | inactive"
         date rekomendasi_tanggal "opsional"
-        varchar nomor_rujukan "opsional"
         date pengingat_dikirim_pada "opsional"
-        varchar pengingat_oleh "opsional"
-        integer jumlah_pengingat
         timestamptz dibuat_pada
         timestamptz diperbarui_pada
     }
@@ -43,7 +37,7 @@ erDiagram
         bigint id PK
         bigint id_pasien FK
         date rekomendasi_tanggal
-        varchar status "needs_reminder | reminded | booked | completed | cancelled"
+        varchar status "reminded | booked | completed | cancelled"
         text catatan "opsional"
         timestamptz dibuat_pada
         timestamptz diperbarui_pada
@@ -52,9 +46,8 @@ erDiagram
     SLOT_JADWAL {
         bigint id PK
         varchar kode UK
-        varchar sesi "Pagi | Siang"
+        varchar sesi "Pagi | Siang | Sore"
         varchar jam_mulai
-        varchar jam_selesai
         integer menit_mulai
         integer kapasitas
         boolean aktif
@@ -66,8 +59,8 @@ erDiagram
         bigint id PK
         varchar kode UK
         bigint id_pasien FK
-        bigint id_slot FK
-        bigint id_jadwal_kontrol FK "opsional"
+        bigint id_slot FK "opsional"
+        bigint id_jadwal_kontrol FK
         date tanggal_kontrol
         varchar nomor_antrean
         integer urutan_dalam_slot
@@ -86,34 +79,27 @@ erDiagram
         varchar estimasi_datang "opsional"
         varchar cakupan_antrean
         timestamptz dibuat_pada
-        timestamptz diperbarui_pada
     }
 
     KEHADIRAN {
         bigint id PK
         bigint id_booking FK, UK
-        varchar status "pending | present | absent"
-        varchar diverifikasi_oleh "opsional"
-        varchar label_waktu_verifikasi "opsional"
+        varchar status "absent |  present"
+        varchar diverifikasi_oleh
         timestamptz diverifikasi_pada "opsional"
-        timestamptz dibuat_pada
-        timestamptz diperbarui_pada
     }
 
     NOTIFIKASI {
         bigint id PK
         bigint id_pasien FK
-        bigint id_jadwal_kontrol FK "opsional"
-        bigint id_booking FK "opsional"
+        bigint id_jadwal_kontrol FK
+        bigint id_booking FK
         varchar jenis "pengingat_daftar | pengingat_h3"
         varchar dikirim_oleh_admin
         varchar kanal
         varchar status "queued | sent | failed"
-        text pesan "opsional"
+        text pesan
         timestamptz dikirim_pada
-        varchar referensi_penyedia "opsional"
-        timestamptz dibuat_pada
-        timestamptz diperbarui_pada
     }
 
     LOG_AUDIT {
@@ -147,14 +133,14 @@ erDiagram
 
 ## Ringkasan Entitas (9 Tabel)
 
-| No | Entitas (Bahasa Indonesia) | Nama Tabel di Database | Fungsi Utama | Relasi Kunci |
-| :- | :--- | :--- | :--- | :--- |
-| 1 | `PENGGUNA` | `users` | Akun autentikasi aktor sistem (`patient`, `admin`). | 1:N ke `PASIEN` |
-| 2 | `PASIEN` | `patients` | Data pasien tervalidasi, kategori kepesertaan (`BPJS` / `Non-BPJS`), dan status akun kontrol. | N:1 ke `PENGGUNA`; 1:N ke `JADWAL_KONTROL`, `PEMESANAN_KONTROL`, `NOTIFIKASI` |
-| 3 | `JADWAL_KONTROL` | `control_schedules` | Jadwal kontrol berikutnya untuk dipantau dan diingatkan admin. | N:1 ke `PASIEN`; 1:N ke `PEMESANAN_KONTROL`, `NOTIFIKASI` |
-| 4 | `SLOT_JADWAL` | `appointment_slots` | Master slot jam praktik (`Pagi` / `Siang`) beserta kapasitas kuota per slot. | 1:N ke `PEMESANAN_KONTROL` |
-| 5 | `PEMESANAN_KONTROL` | `bookings` | Data pemesanan jadwal kontrol daring pasien pada tanggal dan slot tertentu. | N:1 ke `PASIEN`, `SLOT_JADWAL`, `JADWAL_KONTROL`; 1:1 ke `NOMOR_ANTREAN`, `KEHADIRAN`; 1:N ke `NOTIFIKASI` |
-| 6 | `NOMOR_ANTREAN` | `queue_numbers` | Nomor antrean dan estimasi waktu kedatangan yang terbit otomatis untuk setiap pemesanan. | 1:1 ke `PEMESANAN_KONTROL` (`id_booking` unik) |
-| 7 | `KEHADIRAN` | `attendances` | Catatan verifikasi kehadiran fisik pasien oleh petugas admin saat hari kontrol. | 1:1 ke `PEMESANAN_KONTROL` (`id_booking` unik) |
-| 8 | `NOTIFIKASI` | `notifications` | Log pengiriman pengingat dua tahap (`pengingat_daftar` dan `pengingat_h3`) via WhatsApp. | N:1 ke `PASIEN`, `JADWAL_KONTROL`, `PEMESANAN_KONTROL` |
-| 9 | `LOG_AUDIT` | `audit_logs` | Jejak audit aktivitas kritis sistem (mereferensikan entitas melalui kolom `entitas` dan `id_entitas`). | Referensi logis ke berbagai entitas |
+| No  | Entitas (Bahasa Indonesia) | Nama Tabel di Database | Fungsi Utama                                                                                           | Relasi Kunci                                                                                               |
+| :-- | :------------------------- | :--------------------- | :----------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
+| 1   | `PENGGUNA`                 | `users`                | Akun autentikasi aktor sistem (`patient`, `admin`).                                                    | 1:N ke `PASIEN`                                                                                            |
+| 2   | `PASIEN`                   | `patients`             | Data pasien tervalidasi, dan status akun kontrol.                                                      | N:1 ke `PENGGUNA`; 1:N ke `JADWAL_KONTROL`, `PEMESANAN_KONTROL`, `NOTIFIKASI`                              |
+| 3   | `JADWAL_KONTROL`           | `control_schedules`    | Jadwal kontrol berikutnya untuk dipantau dan diingatkan admin.                                         | N:1 ke `PASIEN`; 1:N ke `PEMESANAN_KONTROL`, `NOTIFIKASI`                                                  |
+| 4   | `SLOT_JADWAL`              | `appointment_slots`    | Master slot jam praktik (`Pagi` / `Siang` / 'Sore') beserta kapasitas kuota per slot.                  | 1:N ke `PEMESANAN_KONTROL`                                                                                 |
+| 5   | `PEMESANAN_KONTROL`        | `bookings`             | Data pemesanan jadwal kontrol daring pasien pada tanggal dan slot tertentu.                            | N:1 ke `PASIEN`, `SLOT_JADWAL`, `JADWAL_KONTROL`; 1:1 ke `NOMOR_ANTREAN`, `KEHADIRAN`; 1:N ke `NOTIFIKASI` |
+| 6   | `NOMOR_ANTREAN`            | `queue_numbers`        | Nomor antrean dan estimasi waktu kedatangan yang terbit otomatis untuk setiap pemesanan.               | 1:1 ke `PEMESANAN_KONTROL` (`id_booking` unik)                                                             |
+| 7   | `KEHADIRAN`                | `attendances`          | Catatan verifikasi kehadiran fisik pasien oleh petugas admin saat hari kontrol.                        | 1:1 ke `PEMESANAN_KONTROL` (`id_booking` unik)                                                             |
+| 8   | `NOTIFIKASI`               | `notifications`        | Log pengiriman pengingat dua tahap (`pengingat_daftar` dan `pengingat_h3`) via Telegram.               | N:1 ke `PASIEN`, `JADWAL_KONTROL`, `PEMESANAN_KONTROL`                                                     |
+| 9   | `LOG_AUDIT`                | `audit_logs`           | Jejak audit aktivitas kritis sistem (mereferensikan entitas melalui kolom `entitas` dan `id_entitas`). | Referensi logis ke berbagai entitas                                                                        |
